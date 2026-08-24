@@ -7,6 +7,7 @@ arquivo.
 
 from __future__ import annotations
 
+import random
 import time
 from dataclasses import dataclass
 from typing import Protocol
@@ -108,4 +109,57 @@ class ProvedorFalso:
             tokens_entrada=len(sistema.split()) + len(entrada.split()),
             tokens_saida=len(texto.split()),
             latencia_ms=self._latencia_ms,
+        )
+
+
+@dataclass(frozen=True)
+class PerfilDeEnsaio:
+    """Qualidade e custo simulados de uma variante.
+
+    Os números saem daqui, declarados em `variantes.json`, e não de modelo
+    nenhum. Existe para exercitar o relatório com ruído parecido com o real —
+    nunca para tirar conclusão sobre um sistema.
+    """
+
+    media: float
+    ruido: float
+    tokens_saida: int
+
+
+class ProvedorDeEnsaio:
+    """Sorteia notas segundo um perfil declarado. NÃO MEDE NADA.
+
+    O provedor falso comum devolve a mesma coisa para todo caso, o que produz
+    empate perfeito e esconde como o relatório se comporta com variação. Este
+    sorteia com semente fixa, então o ensaio é reproduzível e mostra regressão,
+    diferença de custo e intervalo de confiança com largura plausível.
+    """
+
+    def __init__(self, perfil: PerfilDeEnsaio, semente: int = 1) -> None:
+        self._perfil = perfil
+        self._sorteador = random.Random(semente)
+        self._nota_pendente: float | None = None
+
+    def responder(self, modelo: str, sistema: str, entrada: str, esforco: str) -> Resposta:
+        # O juiz chega logo depois da geração, com o texto dela na entrada; a nota
+        # é sorteada na geração e entregue quando o juiz pergunta.
+        if self._nota_pendente is not None:
+            nota = self._nota_pendente
+            self._nota_pendente = None
+            return Resposta(
+                texto=f'{{"justificativa": "ensaio simulado", "nota": {nota:.2f}}}',
+                tokens_entrada=len(entrada.split()),
+                tokens_saida=12,
+                latencia_ms=self._sorteador.randint(200, 600),
+            )
+
+        bruta = self._sorteador.gauss(self._perfil.media, self._perfil.ruido)
+        self._nota_pendente = max(0.0, min(3.0, bruta))
+        tokens = max(20, int(self._sorteador.gauss(self._perfil.tokens_saida, 40)))
+
+        return Resposta(
+            texto=f"[ENSAIO SIMULADO] resposta de {self._perfil.tokens_saida} tokens",
+            tokens_entrada=len(sistema.split()) + len(entrada.split()),
+            tokens_saida=tokens,
+            latencia_ms=self._sorteador.randint(700, 2600),
         )

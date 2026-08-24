@@ -43,12 +43,24 @@ passo 4 recusa rodar.
 
 ```bash
 python scripts/montar_conjunto.py exemplo/avaliacao/conjunto.jsonl
-python scripts/rodar_avaliacao.py --variante atual        --pasta exemplo/avaliacao --falso
-python scripts/rodar_avaliacao.py --variante prompt-curto --pasta exemplo/avaliacao --falso
+python scripts/rodar_avaliacao.py --variante atual        --pasta exemplo/avaliacao
+python scripts/rodar_avaliacao.py --variante prompt-curto --pasta exemplo/avaliacao
 python scripts/comparar.py --base atual --candidata prompt-curto --pasta exemplo/avaliacao/execucoes
 ```
 
-Tire o `--falso` para chamar a API de verdade. Só isso muda.
+Este exemplo roda **em modo de ensaio**: cada variante declara um bloco `ensaio`
+em `variantes.json`, e as notas são sorteadas desse perfil em vez de sair de um
+modelo. Nenhuma chamada de API acontece, nada é cobrado, e o script avisa em toda
+execução:
+
+```
+ENSAIO SIMULADO — as notas de 'atual' sao sorteadas do perfil
+declarado em variantes.json. Nenhum modelo foi chamado. Nao use para
+concluir nada sobre um sistema real.
+```
+
+**Apague o bloco `ensaio` e a mesma linha de comando chama a API de verdade.** É
+a única diferença.
 
 ## A saída
 
@@ -57,25 +69,32 @@ prompt-curto contra atual
 ==================================================
 casos comparados: 30
 
-nota media  atual: 2.000
-nota media  prompt-curto: 2.000
+nota media  atual: 2.399
+nota media  prompt-curto: 2.088
 
-diferenca: +0.000 (intervalo 95%: +0.000 a +0.000)
-VEREDITO: DENTRO DO RUIDO
+diferenca: -0.312 (intervalo 95%: -0.472 a -0.151)
+VEREDITO: PIORA SUSTENTADA
 
-A mudanca nao fez diferenca mensuravel com este conjunto.
-Recomendacao padrao: fique com a variante mais barata.
-
-regressoes: 0
+regressoes: 24
+  cx-002: 2.63 -> 1.40
+  cx-007: 2.75 -> 1.79
+  cx-009: 2.82 -> 1.57
+  ... e mais 21
 
 custo e latencia
-  atual: US$ 0.0185 | p95 5ms | 0 sem nota | 0 falhas
-  prompt-curto: US$ 0.0162 | p95 5ms | 0 sem nota | 0 falhas
+  atual:        US$ 0.4782 | p95 2526ms | 0 sem nota | 0 falhas
+  prompt-curto: US$ 0.1942 | p95 2534ms | 0 sem nota | 0 falhas
 ```
 
-O provedor falso devolve a mesma resposta para tudo, então o veredito de empate é
-o esperado — é o **teste nulo** do processo: se ele acusasse melhora aqui, estaria
-quebrado.
+É assim que o relatório sustenta uma decisão em vez de dar um veredito seco: o
+prompt curto custa **2,5 vezes menos** e é **mensuravelmente pior**. O intervalo
+inteiro abaixo de zero diz que a piora não é sorte, e as 24 regressões dizem onde
+ela dói. Se essa troca vale, quem decide é quem lê — a skill entrega os dois lados
+e para por aí.
+
+Trocando os perfis para médias iguais, o mesmo relatório passa a dizer **DENTRO DO
+RUÍDO** e a recomendar a variante mais barata. Vale rodar assim uma vez: é o teste
+nulo do processo, e se ele acusasse melhora ali, estaria quebrado.
 
 ---
 

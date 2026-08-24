@@ -2,11 +2,21 @@
   "atual": {
     "modelo": "claude-opus-5",
     "sistema": "Voce e o atendimento. Responda em ate 3 frases.",
-    "esforco": "high"
+    "esforco": "high",
+    "ensaio": {
+      "media": 2.35,
+      "ruido": 0.55,
+      "tokens_saida": 210
+    }
   },
   "prompt-curto": {
     "modelo": "claude-opus-5",
     "sistema": "Responda em 1 frase.",
-    "esforco": "high"
+    "esforco": "high",
+    "ensaio": {
+      "media": 2.1,
+      "ruido": 0.7,
+      "tokens_saida": 85
+    }
   }
 }

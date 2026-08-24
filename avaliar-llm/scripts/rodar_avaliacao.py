@@ -16,7 +16,13 @@ from pathlib import Path
 
 from conjunto import Caso, ConjuntoInvalido, conferir_congelamento, ler_casos
 from juiz import julgar
-from provedor import FalhaDoProvedor, Provedor, ProvedorAnthropic, ProvedorFalso
+from provedor import (
+    FalhaDoProvedor,
+    PerfilDeEnsaio,
+    Provedor,
+    ProvedorAnthropic,
+    ProvedorDeEnsaio,
+)
 
 # Juiz diferente do avaliado por padrao: um modelo tende a preferir a propria
 # saida, e usar o mesmo dos dois lados mede essa preferencia junto com a
@@ -30,6 +36,7 @@ class Variante:
     modelo: str
     sistema: str
     esforco: str
+    ensaio: PerfilDeEnsaio | None
 
 
 @dataclass(frozen=True)
@@ -55,11 +62,14 @@ def carregar_variante(caminho: Path, nome: str) -> Variante:
         raise ConjuntoInvalido(f"variante '{nome}' nao existe. Disponiveis: {disponiveis}")
 
     bruto = definicoes[nome]
+    ensaio = bruto.get("ensaio")
+
     return Variante(
         nome=nome,
         modelo=bruto.get("modelo", "claude-opus-5"),
         sistema=bruto["sistema"],
         esforco=bruto.get("esforco", "high"),
+        ensaio=PerfilDeEnsaio(**ensaio) if ensaio else None,
     )
 
 
@@ -124,21 +134,15 @@ def gravar(destino: Path, resultados: list[Resultado]) -> None:
     destino.write_text("\n".join(linhas) + "\n", encoding="utf-8")
 
 
-def montar_provedor(usar_falso: bool, casos: list[Caso]) -> Provedor:
-    if not usar_falso:
+def montar_provedor(variante: Variante, repeticao: int) -> Provedor:
+    """Ensaio quando a variante declara um perfil; API de verdade caso contrário."""
+    if variante.ensaio is None:
         return ProvedorAnthropic()
 
-    # No modo falso, todo caso recebe a mesma resposta e o juiz recebe uma nota
-    # fixa — serve para exercitar o fluxo, nunca para tirar conclusão.
-    respostas = {caso.entrada: f"resposta de ensaio para {caso.id}" for caso in casos}
-    respostas.update(
-        {
-            f"Critério de acerto deste caso:\n{caso.criterio}\n\nResposta a avaliar:"
-            f"\nresposta de ensaio para {caso.id}": '{"justificativa": "ensaio", "nota": 2}'
-            for caso in casos
-        }
-    )
-    return ProvedorFalso(respostas)
+    # Semente por variante e repetição: o ensaio é reproduzível, mas cada
+    # repetição varia — que é justamente o que o passo 5 precisa enxergar.
+    semente = hash((variante.nome, repeticao)) % 10_000
+    return ProvedorDeEnsaio(variante.ensaio, semente=semente)
 
 
 def main() -> int:
@@ -151,14 +155,9 @@ def main() -> int:
         default=MODELO_DO_JUIZ_PADRAO,
         help=f"modelo que aplica a rubrica (padrao: {MODELO_DO_JUIZ_PADRAO})",
     )
-    analisador.add_argument(
-        "--falso",
-        action="store_true",
-        help="usa o provedor falso: exercita o fluxo sem rede e sem custo",
-    )
     argumentos = analisador.parse_args()
 
-    if argumentos.repeticoes < 3 and not argumentos.falso:
+    if argumentos.repeticoes < 3:
         print(
             "Menos de 3 repeticoes nao mostra a variancia do proprio modelo, e sem ela\n"
             "o passo 5 nao tem contra o que comparar.",
@@ -186,9 +185,17 @@ def main() -> int:
         )
 
     rubrica = (argumentos.pasta / "rubrica.md").read_text(encoding="utf-8")
-    provedor = montar_provedor(argumentos.falso, casos)
+
+    if variante.ensaio is not None:
+        print(
+            f"ENSAIO SIMULADO — as notas de '{variante.nome}' sao sorteadas do perfil\n"
+            "declarado em variantes.json. Nenhum modelo foi chamado. Nao use para\n"
+            "concluir nada sobre um sistema real.",
+            file=sys.stderr,
+        )
 
     for repeticao in range(1, argumentos.repeticoes + 1):
+        provedor = montar_provedor(variante, repeticao)
         resultados = [
             avaliar_caso(provedor, variante, rubrica, caso, argumentos.modelo_do_juiz)
             for caso in casos

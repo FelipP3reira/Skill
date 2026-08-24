@@ -12,7 +12,7 @@ avaliar-llm/
   EXAMPLES.md       caso completo, rodável sem custo
   GLOSSARY.md       vocabulário
   scripts/          validação, execução e comparação
-  exemplo/          conjunto de 30 casos para ensaiar
+  exemplo/          conjunto de 30 casos, em modo de ensaio (sem custo)
 ```
 
 ## Instalar
@@ -129,6 +129,12 @@ escreve, não calculada.
 **O mínimo de 30 casos avisa em vez de bloquear.** Conjunto pequeno ainda indica
 direção; só não sustenta conclusão. Bloquear empurraria as pessoas a inventar casos
 para chegar a 30, o que é pior que medir com 12 e dizer que são 12.
+
+**O exemplo é simulado, e diz isso o tempo todo.** As notas de `exemplo/` saem de
+um perfil declarado em `variantes.json`, não de um modelo — assim o processo
+inteiro pode ser exercitado de graça, com ruído e regressão parecidos com os
+reais. Toda execução imprime `ENSAIO SIMULADO` e a resposta gravada começa com o
+mesmo aviso. Apagar o bloco `ensaio` faz o mesmo comando chamar a API de verdade.
 
 **Não dá para fixar a saída do modelo.** Nos modelos atuais `temperature` foi
 removido da API. A variância entre execuções não é evitável — só mensurável. É
