@@ -18,7 +18,10 @@ from conjunto import Caso, ConjuntoInvalido, conferir_congelamento, ler_casos
 from juiz import julgar
 from provedor import FalhaDoProvedor, Provedor, ProvedorAnthropic, ProvedorFalso
 
-MODELO_DO_JUIZ = "claude-opus-5"
+# Juiz diferente do avaliado por padrao: um modelo tende a preferir a propria
+# saida, e usar o mesmo dos dois lados mede essa preferencia junto com a
+# qualidade. Sai mais barato de quebra.
+MODELO_DO_JUIZ_PADRAO = "claude-haiku-4-5"
 
 
 @dataclass(frozen=True)
@@ -78,6 +81,7 @@ def avaliar_caso(
     variante: Variante,
     rubrica: str,
     caso: Caso,
+    modelo_do_juiz: str,
 ) -> Resultado:
     try:
         saida = provedor.responder(
@@ -99,7 +103,7 @@ def avaliar_caso(
             falhou=True,
         )
 
-    veredito = julgar(provedor, MODELO_DO_JUIZ, rubrica, caso.criterio, saida.texto)
+    veredito = julgar(provedor, modelo_do_juiz, rubrica, caso.criterio, saida.texto)
 
     return Resultado(
         id=caso.id,
@@ -143,6 +147,11 @@ def main() -> int:
     analisador.add_argument("--repeticoes", type=int, default=3)
     analisador.add_argument("--pasta", type=Path, default=Path("avaliacao"))
     analisador.add_argument(
+        "--modelo-do-juiz",
+        default=MODELO_DO_JUIZ_PADRAO,
+        help=f"modelo que aplica a rubrica (padrao: {MODELO_DO_JUIZ_PADRAO})",
+    )
+    analisador.add_argument(
         "--falso",
         action="store_true",
         help="usa o provedor falso: exercita o fluxo sem rede e sem custo",
@@ -168,11 +177,22 @@ def main() -> int:
         print(f"Nao posso rodar: {erro}", file=sys.stderr)
         return 1
 
+    if argumentos.modelo_do_juiz == variante.modelo:
+        print(
+            f"Aviso: o juiz e a variante usam o mesmo modelo ({variante.modelo}).\n"
+            "Um modelo tende a preferir a propria saida, entao parte do que voce vai\n"
+            "medir e essa preferencia. Prefira um juiz de familia diferente.",
+            file=sys.stderr,
+        )
+
     rubrica = (argumentos.pasta / "rubrica.md").read_text(encoding="utf-8")
     provedor = montar_provedor(argumentos.falso, casos)
 
     for repeticao in range(1, argumentos.repeticoes + 1):
-        resultados = [avaliar_caso(provedor, variante, rubrica, caso) for caso in casos]
+        resultados = [
+            avaliar_caso(provedor, variante, rubrica, caso, argumentos.modelo_do_juiz)
+            for caso in casos
+        ]
         destino = argumentos.pasta / "execucoes" / f"{variante.nome}-{repeticao}.jsonl"
         gravar(destino, resultados)
 

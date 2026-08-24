@@ -116,6 +116,11 @@ divulgação progressiva do guia: contexto pago no momento do uso, não antes.
 e manda rotular 20 casos à mão para medir a concordância antes de confiar no juiz.
 A skill não esconde que essa etapa existe.
 
+O juiz padrão é **Haiku 4.5**, de família diferente do modelo normalmente
+avaliado. Não é economia: um modelo tende a preferir a própria saída, e usar o
+mesmo dos dois lados mede essa preferência junto com a qualidade. Quando o juiz e
+a variante coincidem, o script avisa. Sair mais barato é consequência.
+
 **O bootstrap assume que os casos são representativos.** Se o conjunto não cobre um
 tipo de entrada, nenhum intervalo de confiança avisa. É por isso que o passo 6
 exige a seção "o que este conjunto não cobre" — a limitação é declarada por quem
