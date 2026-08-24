@@ -1,0 +1,12 @@
+{
+  "atual": {
+    "modelo": "claude-opus-5",
+    "sistema": "Voce e o atendimento. Responda em ate 3 frases.",
+    "esforco": "high"
+  },
+  "prompt-curto": {
+    "modelo": "claude-opus-5",
+    "sistema": "Responda em 1 frase.",
+    "esforco": "high"
+  }
+}
