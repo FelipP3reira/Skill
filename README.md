@@ -1,154 +1,104 @@
 # avaliar-llm
 
-Uma skill que responde uma pergunta só: **a mudança no prompt melhorou, piorou, ou
-a diferença está dentro do ruído?**
+A skill that answers a single question: **did the prompt change make things better, worse, or is the difference within the noise?**
 
-Escrita no formato do guia *writing-great-skills*, do Matt Pocock.
+Written in the format of the *writing-great-skills* guide by Matt Pocock.
 
 ```
 avaliar-llm/
-  SKILL.md          o processo em 6 passos
-  REFERENCE.md      métricas e onde cada uma mente
-  EXAMPLES.md       caso completo, rodável sem custo
-  GLOSSARY.md       vocabulário
-  scripts/          validação, execução e comparação
-  exemplo/          conjunto de 30 casos, em modo de ensaio (sem custo)
+  SKILL.md          the 6-step process
+  REFERENCE.md      metrics and where each one lies
+  EXAMPLES.md       a complete case, runnable at no cost
+  GLOSSARY.md       vocabulary
+  scripts/          validation, execution and comparison
+  exemplo/          a 30-case set, in dry-run mode (no cost)
 ```
 
-## Instalar
+## Install
 
 ```bash
 cp -r avaliar-llm ~/.claude/skills/
 pip install anthropic pytest
 ```
 
-Depois, `/avaliar-llm` em qualquer conversa.
+Then run `/avaliar-llm` in any conversation.
 
 ---
 
-## Por que uma skill, e não um prompt
+## Why a skill, and not a prompt
 
-O guia coloca assim: **o propósito de uma skill é tirar determinismo de um sistema
-estocástico.** A virtude central é previsibilidade — o agente segue o mesmo
-processo toda vez.
+The guide puts it this way: **the purpose of a skill is to remove nondeterminism from a stochastic system.** The core virtue is predictability — the agent follows the same process every time.
 
-Avaliação de LLM é onde essa falta mais custa. Pedir "esse prompt ficou melhor?"
-para um agente sem processo produz, a cada execução, um conjunto de casos
-diferente, uma métrica diferente e um veredito construído para agradar. Nenhuma
-dessas execuções é comparável com a anterior — que é justamente o que uma
-avaliação precisa ser.
+LLM evaluation is where the lack of that predictability costs the most. Asking an agent with no process "is this prompt better?" produces, on every run, a different set of cases, a different metric and a verdict built to please. None of those runs is comparable to the previous one — which is exactly what an evaluation needs to be.
 
-A skill fixa o processo e, mais importante, **fecha as saídas fáceis**:
+The skill fixes the process and, more importantly, **closes the easy exits**:
 
-| Atalho tentador | O que o processo faz |
+| Tempting shortcut | What the process does |
 | --- | --- |
-| Escolher a métrica depois de ver o resultado | O passo 4 recusa rodar sem `metricas.md` |
-| Ajustar o conjunto entre uma variante e outra | O hash em `conjunto.lock` aborta a execução |
-| Rodar uma vez e chamar de medição | Menos de 3 repetições é bloqueado |
-| Reportar melhora quando a média subiu por sorte | O bootstrap devolve intervalo, e "dentro do ruído" é um veredito legítimo |
-| Comemorar a média e ignorar quem piorou | As regressões são listadas caso a caso |
+| Choosing the metric after seeing the result | Step 4 refuses to run without `metricas.md` |
+| Tweaking the set between one variant and another | The hash in `conjunto.lock` aborts the run |
+| Running once and calling it a measurement | Fewer than 3 repetitions is blocked |
+| Reporting an improvement when the mean went up by luck | The bootstrap returns an interval, and "within the noise" is a legitimate verdict |
+| Celebrating the mean and ignoring what got worse | Regressions are listed case by case |
 
-Nenhum desses cinco é opinião sobre estilo. São os cinco jeitos comuns de produzir
-um número que parece rigoroso e não é.
+None of these five is a matter of style. They are the five common ways to produce a number that looks rigorous and isn't.
 
----
+## The invocation decision
 
-## A decisão de invocação
+**User-invoked.** `SKILL.md` has `name` in the frontmatter and no `description` — the model doesn't see it and won't trigger it on its own. Only you invoke it, by name.
 
-**User-invoked.** O `SKILL.md` tem `name` no frontmatter e **não tem
-`description`** — o modelo não a vê e não a aciona sozinho. Só você invoca, pelo
-nome.
+Three reasons:
 
-Três razões:
+**Every run spends real money.** N cases × M variants × judge calls. A skill that fires on its own because someone wrote "I think it improved" and burns through the budget is a defect, not a feature.
 
-**Cada execução gasta dinheiro de verdade.** N casos × M variantes × chamadas do
-juiz. Uma skill que dispara sozinha porque alguém escreveu "acho que melhorou" e
-queima orçamento é um defeito, não um recurso.
+**Evaluating is a deliberate act**, tied to a decision — merge, ship, revert. It isn't an ambient capability the agent should offer in the middle of another task.
 
-**Avaliar é um ato deliberado**, preso a uma decisão — mergear, subir, reverter.
-Não é capacidade ambiente que o agente deva oferecer no meio de outra tarefa.
+**The context cost disappears.** A model-invoked skill pays for its description in every conversation, forever. Here that cost is zero.
 
-**O custo de contexto some.** Uma skill model-invoked paga a descrição em toda
-conversa, para sempre. Aqui esse custo é zero.
+### What I considered and discarded
 
-### O que eu considerei e descartei
+A second, tiny, model-invoked skill whose only job would be to say "it looks like you changed a prompt — worth running `/avaliar-llm`". It gains discoverability, which is the real weak point of user-invoked skills: a skill you forget exists is useless.
 
-Uma segunda skill minúscula, model-invoked, cujo único trabalho seria dizer
-"parece que você mudou um prompt — vale rodar `/avaliar-llm`". Ganha descoberta,
-que é o ponto fraco real do user-invoked: skill que você esquece que existe não
-serve para nada.
+I discarded it for two reasons. The first is the context cost in every conversation, paid to save a reminder. The second is more decisive: a trigger like that is right when the prompt is in the diff, and wrong when the change was in chunking, in the model or in the temperature — which is half the cases. A reminder that only works half the time teaches you to ignore it.
 
-Descartei por dois motivos. O primeiro é o custo de contexto em toda conversa, para
-salvar uma lembrança. O segundo é mais decisivo: um gatilho desses acerta quando o
-prompt está no diff, e erra quando a mudança foi no chunking, no modelo ou na
-temperatura — que são metade dos casos. Um lembrete que só funciona metade das
-vezes ensina a ignorá-lo.
+**If you notice you forget to run it**, the fix is an alias in the PR workflow, not a skill.
 
-**Se você perceber que esquece de rodar**, o conserto é um alias no fluxo de PR,
-não uma skill.
+### How to tell the choice is wrong
 
-### Como saber que a escolha está errada
-
-Se você reparar que roda `/avaliar-llm` toda vez que mexe em prompt, sem exceção,
-a descoberta deixou de ser problema e o gatilho automático passa a valer o
-contexto. Aí adicione a `description` — é uma linha.
+If you notice you run `/avaliar-llm` every time you touch a prompt, without exception, then discoverability has stopped being a problem and the automatic trigger becomes worth the context. At that point, add the `description` — it's one line.
 
 ---
 
-## Sobre a poda
+## About the pruning
 
-O guia manda caçar no-ops: **toda frase que não muda o comportamento do agente
-sai.** Foi o critério de corte de tudo que está no `SKILL.md`.
+The guide says to hunt for no-ops: **every sentence that doesn't change the agent's behavior goes.** That was the cutting criterion for everything in `SKILL.md`.
 
-Ficou de fora, por exemplo: explicação do que é avaliação, história de LLM-as-judge,
-justificativa de por que medir importa. Nada disso muda o que o agente faz no passo
-seguinte.
+Left out, for example: an explanation of what evaluation is, the history of LLM-as-judge, a justification for why measuring matters. None of that changes what the agent does in the next step.
 
-E os detalhes longos foram para os arquivos de apoio — o `SKILL.md` fica com o
-processo, e `REFERENCE.md` só é lido quando o passo 3 precisa dele. É a
-divulgação progressiva do guia: contexto pago no momento do uso, não antes.
+And the long details went into the supporting files — `SKILL.md` keeps the process, and `REFERENCE.md` is only read when step 3 needs it. This is the guide's progressive disclosure: context paid at the moment of use, not before.
 
 ---
 
-## Trade-offs assumidos
+## Trade-offs accepted
 
-**O juiz é um LLM, e LLM erra.** Por isso o `REFERENCE.md` traz a tabela de vieses
-e manda rotular 20 casos à mão para medir a concordância antes de confiar no juiz.
-A skill não esconde que essa etapa existe.
+**The judge is an LLM, and LLMs make mistakes.** That's why `REFERENCE.md` includes the bias table and tells you to hand-label 20 cases to measure agreement before trusting the judge. The skill doesn't hide that this step exists.
 
-O juiz padrão é **Haiku 4.5**, de família diferente do modelo normalmente
-avaliado. Não é economia: um modelo tende a preferir a própria saída, e usar o
-mesmo dos dois lados mede essa preferência junto com a qualidade. Quando o juiz e
-a variante coincidem, o script avisa. Sair mais barato é consequência.
+The default judge is **Haiku 4.5**, from a different family than the model usually being evaluated. This isn't about saving money: a model tends to prefer its own output, and using the same one on both sides measures that preference together with quality. When the judge and the variant coincide, the script warns you. Being cheaper is a consequence.
 
-**O bootstrap assume que os casos são representativos.** Se o conjunto não cobre um
-tipo de entrada, nenhum intervalo de confiança avisa. É por isso que o passo 6
-exige a seção "o que este conjunto não cobre" — a limitação é declarada por quem
-escreve, não calculada.
+**The bootstrap assumes the cases are representative.** If the set doesn't cover a type of input, no confidence interval will warn you. That's why step 6 requires the "what this set does not cover" section — the limitation is declared by whoever writes it, not computed.
 
-**O mínimo de 30 casos avisa em vez de bloquear.** Conjunto pequeno ainda indica
-direção; só não sustenta conclusão. Bloquear empurraria as pessoas a inventar casos
-para chegar a 30, o que é pior que medir com 12 e dizer que são 12.
+**The 30-case minimum warns instead of blocking.** A small set still indicates direction; it just doesn't support a conclusion. Blocking would push people to invent cases to reach 30, which is worse than measuring with 12 and saying it's 12.
 
-**O exemplo é simulado, e diz isso o tempo todo.** As notas de `exemplo/` saem de
-um perfil declarado em `variantes.json`, não de um modelo — assim o processo
-inteiro pode ser exercitado de graça, com ruído e regressão parecidos com os
-reais. Toda execução imprime `ENSAIO SIMULADO` e a resposta gravada começa com o
-mesmo aviso. Apagar o bloco `ensaio` faz o mesmo comando chamar a API de verdade.
+**The example is simulated, and says so all the time.** The scores in `exemplo/` come from a profile declared in `variantes.json`, not from a model — so the whole process can be exercised for free, with noise and regressions similar to real ones. Every run prints `ENSAIO SIMULADO` (simulated dry run), and the recorded response starts with the same notice. Deleting the `ensaio` block makes the same command call the real API.
 
-**Não dá para fixar a saída do modelo.** Nos modelos atuais `temperature` foi
-removido da API. A variância entre execuções não é evitável — só mensurável. É
-por isso que 3 repetições é piso, e não recomendação.
+**Model output can't be pinned down.** In current models `temperature` has been removed from the API. Run-to-run variance can't be avoided — only measured. That's why 3 repetitions is a floor, not a recommendation.
 
 ---
 
-## Testes
+## Tests
 
 ```bash
 cd avaliar-llm/scripts && python -m pytest test_comparar.py
 ```
 
-18 testes, concentrados onde um erro sai caro: a estatística. Um bug ali não quebra
-nada visivelmente — produz uma conclusão errada com cara de rigor. Os casos
-cobrem variantes iguais com ruído (tem que dar empate), melhora real, piora real,
-conjunto pequeno alargando o intervalo, e reprodutibilidade com a mesma semente.
+18 tests, concentrated where a mistake is expensive: the statistics. A bug there doesn't visibly break anything — it produces a wrong conclusion that looks rigorous. The cases cover identical variants with noise (must come out as a tie), a real improvement, a real regression, a small set widening the interval, and reproducibility with the same seed.
